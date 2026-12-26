@@ -1,0 +1,16 @@
+[project]
+name = "geogame"
+version = "0.1.0"
+description = "A retro pixel-art game for learning geography"
+readme = "README.md"
+requires-python = "==3.11.*"
+dependencies = [
+    "pygame-ce>=2.5.9",
+]
+
+[project.scripts]
+geogame = "geogame.main:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14"]
+build-backend = "uv_build"
