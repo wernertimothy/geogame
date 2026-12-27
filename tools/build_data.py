@@ -1,18 +1,35 @@
-"""Download Natural Earth country borders and write the trimmed countries.json.
+"""Download Natural Earth country borders and write countries.json and outlines.json.
+
+countries.json is for the map. outlines.json has finer borders of the quiz countries,
+for showing one of them on its own.
 
 Only needed to regenerate the data: uv run tools/build_data.py
 """
 
 import json
+import math
 import urllib.request
 from pathlib import Path
+
+from geogame.projections import MERCATOR
+from geogame.world import Country, Ring
 
 VERSION = "v5.1.2"
 URL = (
     "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/"
-    f"{VERSION}/geojson/ne_50m_admin_0_countries.geojson"
+    f"{VERSION}/geojson/ne_{{scale}}_admin_0_countries.geojson"
 )
-OUTPUT = Path(__file__).parents[1] / "src" / "geogame" / "data" / "countries.json"
+DATA_DIR = Path(__file__).parents[1] / "src" / "geogame" / "data"
+MAP_OUTPUT = DATA_DIR / "countries.json"
+OUTLINES_OUTPUT = DATA_DIR / "outlines.json"
+
+# Decimals of the coordinates: about 100 m for the map and 1 m for the outlines
+MAP_DIGITS = 3
+OUTLINE_DIGITS = 5
+# Free pixels around a country that is shown on its own, and how far its simplified
+# outline may be off
+OUTLINE_WIDTH, OUTLINE_HEIGHT = 436, 230
+OUTLINE_ERROR = 0.35
 
 # Quiz set: the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan.
 EXPECTED_QUIZ_COUNT = 197
@@ -61,17 +78,17 @@ CONTINENTS = {
 SEAM = -169.2
 
 
-def round_ring(ring):
-    """Round to about 100 m and drop points that become duplicates."""
+def round_ring(ring, digits):
+    """Round and drop points that become duplicates."""
     points = []
     for lon, lat in ring:
-        point = [round(lon, 3), round(lat, 3)]
+        point = [round(lon, digits), round(lat, digits)]
         if not points or point != points[-1]:
             points.append(point)
     return points
 
 
-def convert(feature):
+def convert(feature, digits):
     props = feature["properties"]
     geometry = feature["geometry"]
     polygons = geometry["coordinates"]
@@ -88,7 +105,9 @@ def convert(feature):
         },
         "continent": CONTINENT_OVERRIDES.get(code, props["CONTINENT"]),
         "quiz": sovereign and code not in QUIZ_EXCLUDED,
-        "polygons": [[round_ring(ring) for ring in polygon] for polygon in polygons],
+        "polygons": [
+            [round_ring(ring, digits) for ring in polygon] for polygon in polygons
+        ],
     }
 
 
@@ -136,7 +155,7 @@ def simplify_cut(ring):
     return [*kept, kept[0]], ends
 
 
-def move_seam(country):
+def move_seam(country, digits):
     """Shift the shapes west of the seam and rejoin those that were cut at 180°."""
     whole, west_parts, east_parts = [], [], []
     for polygon in country["polygons"]:
@@ -144,7 +163,8 @@ def move_seam(country):
         shifted = (min(lons) + max(lons)) / 2 < SEAM
         if shifted:
             polygon = [
-                [[round(lon + 360, 3), lat] for lon, lat in ring] for ring in polygon
+                [[round(lon + 360, digits), lat] for lon, lat in ring]
+                for ring in polygon
             ]
         outline, ends = simplify_cut(polygon[0])
         if ends is None:
@@ -190,19 +210,87 @@ def move_crimea(countries):
     mainland[0] = join_rings(mainland[0], crimea[0][0])
 
 
-def main():
-    with urllib.request.urlopen(URL) as response:
-        features = json.load(response)["features"]
+def fill_baikonur(countries):
+    """Remove the hole that the Russian-leased Baikonur leaves in Kazakhstan."""
+    kazakhstan = next(c for c in countries if c["id"] == "KAZ")
+    kazakhstan["polygons"] = [[outline] for outline, *_ in kazakhstan["polygons"]]
 
-    countries = [
-        convert(f) for f in features if f["properties"]["ADM0_A3"] not in SKIPPED
+
+def simplify(ring, tolerance):
+    """Drop points that are closer than the tolerance to the line without them.
+
+    Uses the Douglas-Peucker algorithm. The tolerance is in degrees of longitude.
+    """
+    # Mercator enlarges both directions by the same factor.
+    stretch = 1 / math.cos(math.radians(sum(lat for _, lat in ring) / len(ring)))
+    points = [(lon, lat * stretch) for lon, lat in ring]
+    kept = {0, len(points) - 1}
+    stack = [(0, len(points) - 1)]
+    while stack:
+        first, last = stack.pop()
+        (x1, y1), (x2, y2) = points[first], points[last]
+        dx, dy = x2 - x1, y2 - y1
+        length_squared = dx * dx + dy * dy
+        furthest, index = tolerance, None
+        for i in range(first + 1, last):
+            x, y = points[i]
+            t = 0.0
+            if length_squared:
+                t = min(max(((x - x1) * dx + (y - y1) * dy) / length_squared, 0.0), 1.0)
+            distance = math.hypot(x1 + t * dx - x, y1 + t * dy - y)
+            if distance > furthest:
+                furthest, index = distance, i
+        if index is not None:
+            kept.add(index)
+            stack += [(first, index), (index, last)]
+    return [ring[i] for i in sorted(kept)]
+
+
+def simplify_outline(polygons):
+    """Leave out what can't be seen when the country fills the canvas."""
+    shapes = [
+        [Ring.from_points([MERCATOR.project(*p) for p in ring]) for ring in polygon]
+        for polygon in polygons
     ]
+    left, top, right, bottom = Country("", {}, "", True, shapes).core_box()
+    scale = min(OUTLINE_WIDTH / (right - left), OUTLINE_HEIGHT / (bottom - top))
+    degree = MERCATOR.project(1, 0)[0] - MERCATOR.project(0, 0)[0]
+    tolerance = OUTLINE_ERROR / scale / degree
+    result = []
+    for polygon in polygons:
+        # A closed ring needs four points to have an area.
+        outline, *holes = [simplify(ring, tolerance) for ring in polygon]
+        if len(outline) > 3:
+            result.append([outline, *(hole for hole in holes if len(hole) > 3)])
+    return result
+
+
+def load_countries(scale, digits):
+    with urllib.request.urlopen(URL.format(scale=scale)) as response:
+        features = json.load(response)["features"]
+    countries = [
+        convert(f, digits)
+        for f in features
+        if f["properties"]["ADM0_A3"] not in SKIPPED
+    ]
+    move_crimea(countries)
+    for country in countries:
+        move_seam(country, digits)
+    return countries
+
+
+def write_json(path, data):
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+
+
+def main():
+    countries = load_countries("50m", MAP_DIGITS)
     unknown = {c["continent"] for c in countries} - CONTINENTS
     if unknown:
         raise SystemExit(f"Unknown continents: {unknown}")
-    move_crimea(countries)
-    for country in countries:
-        move_seam(country)
     countries.sort(key=lambda c: c["names"]["en"])
 
     quiz_count = sum(c["quiz"] for c in countries)
@@ -211,12 +299,17 @@ def main():
             f"Expected {EXPECTED_QUIZ_COUNT} quiz countries, got {quiz_count}"
         )
 
-    OUTPUT.parent.mkdir(exist_ok=True)
-    OUTPUT.write_text(
-        json.dumps(countries, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-    )
-    print(f"Wrote {len(countries)} countries ({quiz_count} in the quiz) to {OUTPUT}")
+    # The finer data has more disputed areas, so the quiz set comes from the map's.
+    detailed = load_countries("10m", OUTLINE_DIGITS)
+    fill_baikonur(detailed)
+    polygons = {c["id"]: c["polygons"] for c in detailed}
+    quiz_ids = [c["id"] for c in countries if c["quiz"]]
+    outlines = {code: simplify_outline(polygons[code]) for code in quiz_ids}
+
+    write_json(MAP_OUTPUT, countries)
+    print(f"Wrote {len(countries)} countries ({quiz_count} quizzed) to {MAP_OUTPUT}")
+    write_json(OUTLINES_OUTPUT, outlines)
+    print(f"Wrote {len(outlines)} outlines to {OUTLINES_OUTPUT}")
 
 
 if __name__ == "__main__":

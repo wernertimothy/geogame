@@ -163,6 +163,3 @@ class Camera:
         size = max(part.right - part.left, part.bottom - part.top)
         half = max(size, REVEAL_CONTEXT / 2)
         self.show((x - half, y - half, x + half, y + half), self.top, self.bottom)
-
-    def pose(self, country: Country) -> None:
-        """Prepare a country to be shown on its own. Only the globe has to turn."""

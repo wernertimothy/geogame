@@ -11,12 +11,18 @@ from geogame.projections import FLAT_PROJECTIONS, GLOBE, MERCATOR, FlatProjectio
 from geogame.regions import home_region
 from geogame.world import Country, Ring
 
-DATA_FILE = Path(__file__).parent / "data" / "countries.json"
+DATA_DIR = Path(__file__).parent / "data"
 
 
 @cache
 def _entries() -> list[dict]:
-    return json.loads(DATA_FILE.read_text(encoding="utf-8"))
+    return json.loads((DATA_DIR / "countries.json").read_text(encoding="utf-8"))
+
+
+@cache
+def _outlines() -> dict[str, list]:
+    """Finer polygons of the quiz countries in degrees, by country id."""
+    return json.loads((DATA_DIR / "outlines.json").read_text(encoding="utf-8"))
 
 
 @cache
@@ -34,16 +40,17 @@ def _countries() -> list[Country]:
     ]
 
 
+def _project(polygons: list, projection: FlatProjection) -> list[list[Ring]]:
+    return [
+        [Ring.from_points([projection.project(*p) for p in ring]) for ring in polygon]
+        for polygon in polygons
+    ]
+
+
 @cache
 def _shapes(projection: FlatProjection) -> list[list[list[Ring]]]:
     """The polygons of each country in a projection."""
-    return [
-        [
-            [Ring.from_points([projection.project(*p) for p in r]) for r in polygon]
-            for polygon in entry["polygons"]
-        ]
-        for entry in _entries()
-    ]
+    return [_project(entry["polygons"], projection) for entry in _entries()]
 
 
 @cache
@@ -65,6 +72,17 @@ def _home_indexes() -> list[int]:
 def _globe() -> Globe:
     degrees = [entry["polygons"] for entry in _entries()]
     return Globe(_countries(), degrees, _home_indexes())
+
+
+def outline(country: Country, projection: str) -> Country:
+    """A copy of a quiz country with finer borders, to be shown on its own."""
+    degrees = _outlines()[country.id]
+    if projection == GLOBE:
+        detailed = replace(country)
+        Globe([detailed], [degrees], [0]).pose(detailed)
+        return detailed
+    polygons = _project(degrees, FLAT_PROJECTIONS[projection])
+    return replace(country, polygons=polygons, home_part=None)
 
 
 def open_map(

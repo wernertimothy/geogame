@@ -323,6 +323,3 @@ class GlobeCamera(Camera):
         self.globe.turn_to(home.center)
         half = math.sin(min(max(home.radius * 2, context), math.pi / 2))
         self._fit(half, half)
-
-    def pose(self, country: Country) -> None:
-        self.globe.pose(country)

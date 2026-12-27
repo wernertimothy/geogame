@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pygame
 
+from geogame.atlas import outline
 from geogame.camera import Camera
 from geogame.drawing import (
     BORDER,
@@ -381,8 +382,9 @@ class NameGame(QuizScreen):
         self.show_target()
 
     def show_target(self) -> None:
-        self.map.camera.pose(self.quiz.target)
-        left, top, right, bottom = self.quiz.target.core_box()
+        # The map's borders are too coarse for a country that fills the canvas.
+        self.outline = outline(self.quiz.target, self.map.projection)
+        left, top, right, bottom = self.outline.core_box()
         margin = (right - left) * 0.05
         self.camera.show((left - margin, top, right + margin, bottom), 34, 56)
 
@@ -420,5 +422,5 @@ class NameGame(QuizScreen):
                 Match.WRONG: "wrong_name",
             }[self.match]
             text = self.settings.text(key, name=self.name(self.quiz.target))
-        draw_country(surface, self.quiz.target, self.camera, style, hole_color=SEA)
+        draw_country(surface, self.outline, self.camera, style, hole_color=SEA)
         self.draw_status(surface, text)
