@@ -80,6 +80,9 @@ class Screen:
         """Whether letters are typed as text, so they can't be used as shortcuts."""
         return False
 
+    def next_language(self) -> None:
+        self.settings.next_language()
+
     def next_projection(self) -> None:
         self.settings.next_projection()
         self.map.set_projection(self.settings.projection)
@@ -137,7 +140,7 @@ class Menu(Screen):
             self.items.append((key, Button(label, rect), action))
 
     def next_language(self) -> None:
-        self.settings.next_language()
+        super().next_language()
         self.start()
 
     def next_projection(self) -> None:

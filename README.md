@@ -29,8 +29,9 @@ uv run geogame
   picked in the menu decides which countries a game asks for. After that
   the buttons only move the map. When playing a continent, all others stay greyed out.
   When playing the world or exploring, everything but the picked region is.
-- **Language:** switch between English and German in the menu. The choice is remembered
-  and applies to all texts, country names and typed answers.
+- **Language:** switch between English and German with L, in the menu or during a game.
+  While typing an answer, use Ctrl+L or Cmd+L instead. The choice is remembered and
+  applies to all texts, country names and typed answers.
 - **Answers:** press Enter to submit. Case, accents and punctuation don't matter, and
   common other names such as "UK" work. Small typos are fine in names of five or more
   letters, unless they could mean another country. Submit nothing to see the solution.

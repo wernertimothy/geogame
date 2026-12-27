@@ -89,11 +89,14 @@ def main() -> None:
                     next_screen = Menu
             elif (
                 event.type == pygame.KEYDOWN
-                and event.key == pygame.K_p
+                and event.key in (pygame.K_l, pygame.K_p)
                 and (not screen.is_typing or event.mod & SHORTCUT_KEYS)
             ):
-                screen.next_projection()
-                projection_changed_at = pygame.time.get_ticks()
+                if event.key == pygame.K_l:
+                    screen.next_language()
+                else:
+                    screen.next_projection()
+                    projection_changed_at = pygame.time.get_ticks()
                 ignore_text = True
             elif region := picked_region(event):
                 screen.focus(region)
