@@ -88,6 +88,16 @@ class Camera:
     def to_world(self, pos: Point) -> Point:
         return self.x + pos[0] / self.scale, self.y + pos[1] / self.scale
 
+    def anchor(self, pos: Point) -> tuple[float, ...]:
+        """The place at a position, to find it again after the map has moved."""
+        return self.to_world(pos)
+
+    def locate(self, anchor: tuple[float, ...]) -> tuple[int, int] | None:
+        """Where an anchor is on the canvas now, or None if it is on the far side."""
+        x, y = anchor
+        offset_x, offset_y = self.offset
+        return round(x * self.scale) - offset_x, round(y * self.scale) - offset_y
+
     def drag(self, dx: float, dy: float) -> None:
         """Move the map by the given number of pixels."""
         self.x -= dx / self.scale

@@ -120,6 +120,16 @@ class Globe:
             x * e + y * n + z * f for e, n, f in zip(east, self._north, self.front)
         )
 
+    def position_of(self, place: Vector) -> Point | None:
+        """The opposite of place_at(). None if the place is on the far side."""
+        if sum(a * b for a, b in zip(place, self.front)) < 0:
+            return None
+        east = (*self._east, 0.0)
+        return (
+            sum(a * b for a, b in zip(place, east)),
+            sum(a * b for a, b in zip(place, self._north)),
+        )
+
     def turn_so_that(self, place: Vector, x: float, y: float) -> None:
         """Turn until a place is seen at a position, given as in place_at()."""
         z = math.sqrt(max(1 - x * x - y * y, 0.0))
@@ -272,6 +282,22 @@ class GlobeCamera(Camera):
         self.y = 0.5 - self.middle[1] / self.scale
         self.globe.place(
             self.pixels, math.asin(min(self._corner_distance / self.pixels, 1.0))
+        )
+
+    def anchor(self, pos: Point) -> Vector:
+        x, y = self.middle
+        return self.globe.place_at(
+            (pos[0] - x) / self.pixels, (y - pos[1]) / self.pixels
+        )
+
+    def locate(self, anchor: Vector) -> tuple[int, int] | None:
+        position = self.globe.position_of(anchor)
+        if position is None:
+            return None
+        x, y = self.middle
+        return (
+            round(x + position[0] * self.pixels),
+            round(y - position[1] * self.pixels),
         )
 
     def drag(self, dx: float, dy: float) -> None:

@@ -1,12 +1,20 @@
 """The interactive map: zooming, dragging, hovering and clicking."""
 
 import math
+import random
 from dataclasses import dataclass
 
 import pygame
 
 from geogame.atlas import open_map
-from geogame.drawing import STYLE_HOVER, Style, draw_country, draw_map, draw_marker
+from geogame.drawing import (
+    SEA,
+    STYLE_HOVER,
+    Style,
+    draw_country,
+    draw_map,
+    draw_marker,
+)
 from geogame.regions import WORLD, Region
 from geogame.world import Country, find_country
 
@@ -145,14 +153,37 @@ class MapView:
         else:
             self.hovered = None
 
+    @property
+    def state(self) -> tuple:
+        """Changes whenever the map has to be drawn anew."""
+        return self.projection, self.camera.state, self.active_region
+
+    def find_sea(
+        self, size: tuple[int, int], avoid: pygame.Rect | None = None
+    ) -> tuple[int, int] | None:
+        """A random place for something of a size in the open sea, if there is any."""
+        if self._map_state != self.state:
+            return None  # not drawn yet
+        width, height = self._map.get_size()
+        land = pygame.mask.from_threshold(self._map, SEA, (1, 1, 1))
+        land.invert()
+        if avoid:
+            land.draw(pygame.Mask(avoid.size, fill=True), avoid.topleft)
+        area = pygame.Mask(size, fill=True)
+        for _ in range(300):
+            x = random.randint(0, width - size[0])
+            y = random.randint(self.top, height - self.bottom - size[1])
+            if not land.overlap(area, (x, y)):
+                return x, y
+        return None
+
     def draw(
         self, surface: pygame.Surface, highlights: list[tuple[Country, Style]]
     ) -> None:
         """Draw the map with some countries highlighted, plus the hovered one."""
-        state = (self.camera.state, self.active_region)
-        if state != self._map_state:
+        if self.state != self._map_state:
             draw_map(self._map, self.countries, self.camera, self.active_region)
-            self._map_state = state
+            self._map_state = self.state
         surface.blit(self._map, (0, 0))
 
         styles = list(highlights)
