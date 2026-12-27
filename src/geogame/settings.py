@@ -24,6 +24,27 @@ TEXTS = {
         "robinson": "Robinson",
         "equal_earth": "Equal Earth",
         "globe": "Globe",
+        # What is special about each projection, in two short lines
+        "about_mercator": (
+            "Keeps angles and small shapes true,\n"
+            "but enlarges lands near the poles."
+        ),
+        "about_miller": (
+            "Like Mercator, but lands near the\n"
+            "poles are stretched less."
+        ),
+        "about_robinson": (
+            "Nothing is exact, but shapes and\n"
+            "sizes all look about right."
+        ),
+        "about_equal_earth": (
+            "All countries have their true size\n"
+            "compared to others. Shapes suffer."
+        ),
+        "about_globe": (
+            "The Earth as seen from space. Only\n"
+            "the edges look squeezed."
+        ),
         "find": "Find {name}",
         "right": "Yes, {name}!",
         "typo": "Yes! It's spelled {name}.",
@@ -50,6 +71,26 @@ TEXTS = {
         "robinson": "Robinson",
         "equal_earth": "Equal Earth",
         "globe": "Globus",
+        "about_mercator": (
+            "Winkel und kleine Formen stimmen,\n"
+            "aber polnahe Länder sind zu groß."
+        ),
+        "about_miller": (
+            "Wie Mercator, aber Länder nahe den\n"
+            "Polen sind weniger gestreckt."
+        ),
+        "about_robinson": (
+            "Nichts ist exakt, aber Formen und\n"
+            "Größen wirken insgesamt stimmig."
+        ),
+        "about_equal_earth": (
+            "Alle Größenverhältnisse stimmen,\n"
+            "dafür sind die Formen verzerrt."
+        ),
+        "about_globe": (
+            "Die Erde aus dem All gesehen.\n"
+            "Nur der Rand wirkt gestaucht."
+        ),
         "find": "Finde: {name}",
         "right": "Ja, {name}!",
         "typo": "Ja! Richtig geschrieben: {name}",

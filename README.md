@@ -23,7 +23,8 @@ uv run geogame
 - **Map:** scroll to zoom, drag with the left mouse button to move.
 - **Projection:** switch between Mercator, Miller, Robinson, Equal Earth and a globe with
   P, in the menu or during a game. While typing an answer, use Ctrl+P or Cmd+P instead.
-  The choice is remembered. Drag the globe to turn it.
+  A short text says what is special about each. The choice is remembered. Drag the
+  globe to turn it.
 - **Region:** use the buttons at the top or keys 1 to 6; 0 is the whole world. The region
   picked in the menu decides which countries a game asks for. After that
   the buttons only move the map. When playing a continent, all others stay greyed out.

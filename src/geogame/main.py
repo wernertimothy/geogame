@@ -12,7 +12,7 @@ CANVAS_SIZE = (480, 320)
 FPS = 60
 BUTTON_BAR_HEIGHT = 24
 TEXT_BAR_HEIGHT = 30
-PROJECTION_DELAY = 1500  # milliseconds the name of a new projection is shown
+PROJECTION_DELAY = 5000  # milliseconds a new projection is explained
 # With one of these, a letter is a shortcut even while typing.
 SHORTCUT_KEYS = pygame.KMOD_CTRL | pygame.KMOD_META
 # 0 is the world, 1 to 6 are the continents

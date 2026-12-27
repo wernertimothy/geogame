@@ -16,6 +16,7 @@ from geogame.drawing import (
     STYLE_WRONG,
     TERRACOTTA,
     TERRACOTTA_BORDER,
+    TEXT,
     Button,
     Style,
     draw_box,
@@ -84,10 +85,14 @@ class Screen:
         self.map.set_projection(self.settings.projection)
 
     def draw_projection(self, surface: pygame.Surface) -> None:
-        """Draw the name of the projection in the corner, after it was changed."""
+        """Explain the projection in the corner, after it was changed."""
         name = self.settings.text(self.settings.projection)
+        about = self.settings.text(f"about_{self.settings.projection}")
         top = 28 if self.shows_regions else 6
-        draw_label(surface, self.fonts.text, name, topleft=(6, top))
+        box = draw_label(surface, self.fonts.text, name, SAGE, topleft=(6, top))
+        for line in about.split("\n"):
+            position = (6, box.bottom + 2)
+            box = draw_label(surface, self.fonts.text, line, topleft=position)
 
     def handle(self, event: pygame.Event) -> "type[Screen] | None":
         """Handle an event. Returns the screen to open, if any."""
@@ -127,7 +132,7 @@ class Menu(Screen):
             ]
         ):
             rect = pygame.Rect(0, 0, 200, 24)
-            rect.midtop = (self.map.camera.width // 2, 138 + index * 30)
+            rect.midtop = (self.map.camera.width // 2, 106 + index * 30)
             label = f"[{pygame.key.name(key).upper()}]  {text}"
             self.items.append((key, Button(label, rect), action))
 
@@ -140,7 +145,7 @@ class Menu(Screen):
         self.start()
 
     def draw_projection(self, surface):
-        """The menu always shows the name on its button."""
+        """The menu always shows the name and the description."""
 
     def handle(self, event):
         for key, button, action in self.items:
@@ -155,8 +160,8 @@ class Menu(Screen):
 
     def draw(self, surface):
         self.map.draw(surface, [])
-        panel = pygame.Rect(0, 0, 240, 240)
-        panel.midtop = (surface.get_width() // 2, 60)
+        panel = pygame.Rect(0, 0, 260, 278)
+        panel.midtop = (surface.get_width() // 2, 28)
         draw_box(surface, panel, SEA)
         center = (panel.centerx, panel.top + 40)
         for color, offset in ((TERRACOTTA_BORDER, 3), (LAND, 0)):
@@ -164,6 +169,11 @@ class Menu(Screen):
             surface.blit(title, title.get_rect(center=center).move(offset, offset))
         for _, button, _ in self.items:
             button.draw(surface, self.fonts.text)
+        about = self.settings.text(f"about_{self.settings.projection}")
+        top = self.items[-1][1].rect.bottom + 6
+        for line in about.split("\n"):
+            text = self.fonts.text.render(line, False, TEXT)
+            top = surface.blit(text, text.get_rect(midtop=(panel.centerx, top))).bottom
 
 
 class Explore(Screen):
