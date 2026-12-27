@@ -136,8 +136,8 @@ class Menu(Screen):
         ):
             rect = pygame.Rect(0, 0, 200, 24)
             rect.midtop = (self.map.camera.width // 2, 106 + index * 30)
-            label = f"[{pygame.key.name(key).upper()}]  {text}"
-            self.items.append((key, Button(label, rect), action))
+            shortcut = f"[{pygame.key.name(key).upper()}]"
+            self.items.append((key, Button(text, rect, shortcut), action))
 
     def next_language(self) -> None:
         super().next_language()

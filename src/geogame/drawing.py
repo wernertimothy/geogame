@@ -166,9 +166,12 @@ def draw_label(
 
 
 class Button:
-    def __init__(self, text: str, rect: pygame.Rect) -> None:
+    """A button with centered text, or with a shortcut and the text in two columns."""
+
+    def __init__(self, text: str, rect: pygame.Rect, shortcut: str = "") -> None:
         self.text = text
         self.rect = rect
+        self.shortcut = shortcut
 
     def hit(self, pos: tuple[int, int]) -> bool:
         return self.rect.collidepoint(pos)
@@ -181,4 +184,10 @@ class Button:
             color = SAGE
         draw_box(surface, self.rect, color)
         text = font.render(self.text, False, TEXT)
-        surface.blit(text, text.get_rect(center=self.rect.center))
+        if not self.shortcut:
+            surface.blit(text, text.get_rect(center=self.rect.center))
+            return
+        shortcut = font.render(self.shortcut, False, TEXT)
+        left, middle = self.rect.left, self.rect.centery
+        surface.blit(shortcut, shortcut.get_rect(midleft=(left + 12, middle)))
+        surface.blit(text, text.get_rect(midleft=(left + 38, middle)))
