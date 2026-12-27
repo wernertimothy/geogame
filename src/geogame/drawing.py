@@ -9,6 +9,7 @@ from geogame.world import Country, Point, Ring
 Color = tuple[int, int, int]
 
 SEA = (178, 209, 212)
+SPACE = (120, 150, 160)  # around the globe
 LAND = (244, 230, 200)
 BORDER = (122, 96, 88)
 # Countries outside the picked region
@@ -96,6 +97,9 @@ def draw_map(
     surface: pygame.Surface, countries: list[Country], camera: Camera, region: Region
 ) -> None:
     surface.fill(SEA)
+    if camera.disc:
+        surface.fill(SPACE)
+        pygame.draw.circle(surface, SEA, *camera.disc)
     # Holes need no special care here: they are other countries, so also land.
     active, muted = [], []
     for country in countries:

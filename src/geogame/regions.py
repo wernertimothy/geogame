@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from geogame.world import Box, Country, project
+from geogame.projections import FlatProjection
+from geogame.world import Box, Country, Ring
 
 
 @dataclass(frozen=True)
@@ -15,13 +16,17 @@ class Region:
     def contains(self, country: Country) -> bool:
         return self.bounds is None or country.continent == self.name
 
-    @property
-    def box(self) -> Box | None:
-        """The bounds in world coordinates."""
+    def box(self, projection: FlatProjection) -> Box | None:
+        """A box around the bounds in world coordinates."""
         if self.bounds is None:
             return None
         west, south, east, north = self.bounds
-        return *project(west, north), *project(east, south)
+        # The sides may be curved, so look at several places along them.
+        lats = [south + (north - south) * i / 20 for i in range(20)] + [north]
+        ring = Ring.from_points(
+            [projection.project(lon, lat) for lat in lats for lon in (west, east)]
+        )
+        return ring.left, ring.top, ring.right, ring.bottom
 
 
 WORLD = Region("World", None)

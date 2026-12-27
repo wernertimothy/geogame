@@ -73,6 +73,21 @@ class Screen:
         """The region to select when going back to the menu."""
         return self.map.region
 
+    @property
+    def is_typing(self) -> bool:
+        """Whether letters are typed as text, so they can't be used as shortcuts."""
+        return False
+
+    def next_projection(self) -> None:
+        self.settings.next_projection()
+        self.map.set_projection(self.settings.projection)
+
+    def draw_projection(self, surface: pygame.Surface) -> None:
+        """Draw the name of the projection in the corner, after it was changed."""
+        name = self.settings.text(self.settings.projection)
+        top = 28 if self.shows_regions else 6
+        draw_label(surface, self.fonts.text, name, topleft=(6, top))
+
     def handle(self, event: pygame.Event) -> "type[Screen] | None":
         """Handle an event. Returns the screen to open, if any."""
 
@@ -90,39 +105,56 @@ class Screen:
 class Menu(Screen):
     def start(self):
         language = LANGUAGES[self.settings.language]
+        projection = self.settings.text(self.settings.projection)
         self.items = []
-        for index, (key, text, screen) in enumerate(
+        for index, (key, text, action) in enumerate(
             [
                 (pygame.K_f, self.settings.text("menu_find"), FindGame),
                 (pygame.K_n, self.settings.text("menu_name"), NameGame),
                 (pygame.K_e, self.settings.text("menu_explore"), Explore),
-                # Without a screen: switches the language
+                # These change a setting instead of opening a screen.
                 (
                     pygame.K_l,
                     self.settings.text("menu_language", language=language),
-                    None,
+                    self.next_language,
+                ),
+                (
+                    pygame.K_p,
+                    self.settings.text("menu_projection", projection=projection),
+                    self.next_projection,
                 ),
             ]
         ):
             rect = pygame.Rect(0, 0, 200, 24)
             rect.midtop = (self.map.camera.width // 2, 138 + index * 30)
             label = f"[{pygame.key.name(key).upper()}]  {text}"
-            self.items.append((key, Button(label, rect), screen))
+            self.items.append((key, Button(label, rect), action))
+
+    def next_language(self) -> None:
+        self.settings.next_language()
+        self.start()
+
+    def next_projection(self) -> None:
+        super().next_projection()
+        self.start()
+
+    def draw_projection(self, surface):
+        """The menu always shows the name on its button."""
 
     def handle(self, event):
-        for key, button, screen in self.items:
+        for key, button, action in self.items:
             pressed = event.type == pygame.KEYDOWN and event.key == key
             clicked = event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
             if pressed or (clicked and button.hit(event.pos)):
-                if screen is None:
-                    self.settings.next_language()
-                    self.start()
-                return screen
+                if isinstance(action, type):
+                    return action
+                action()
+                return None
         return None
 
     def draw(self, surface):
         self.map.draw(surface, [])
-        panel = pygame.Rect(0, 0, 240, 210)
+        panel = pygame.Rect(0, 0, 240, 240)
         panel.midtop = (surface.get_width() // 2, 60)
         draw_box(surface, panel, SEA)
         center = (panel.centerx, panel.top + 40)
@@ -269,17 +301,21 @@ class FindGame(QuizScreen):
 
     def start(self):
         self.clicked = None  # the wrong country that was clicked
-        self.view_before = None  # camera position before the answer was revealed
+        self.view_before = None  # what the map showed before the answer was revealed
         super().start()
 
     def focus(self, region):
         super().focus(region)
         self.view_before = None  # stay here for the next question
 
+    def next_projection(self):
+        super().next_projection()
+        if self.view_before:  # the solution may be on the far side of the globe
+            self.map.camera.reveal(self.quiz.target)
+
     def go_on(self):
         if self.view_before:
-            camera = self.map.camera
-            camera.zoom, camera.x, camera.y = self.view_before
+            self.map.view = self.view_before
             self.view_before = None
         self.clicked = None
         super().go_on()
@@ -300,9 +336,8 @@ class FindGame(QuizScreen):
         if self.clicked is None:
             return  # open sea doesn't count as an answer
         self.finish(False)
-        camera = self.map.camera
-        self.view_before = (camera.zoom, camera.x, camera.y)
-        self.map.reveal(self.quiz.target)
+        self.view_before = self.map.view
+        self.map.camera.reveal(self.quiz.target)
 
     def update(self, mouse_free):
         changed = super().update(mouse_free)
@@ -329,12 +364,24 @@ class NameGame(QuizScreen):
 
     def start(self):
         camera = self.map.camera
-        self.camera = Camera(camera.width, camera.height, bounded=False)
+        self.camera = Camera(camera.width, camera.height)
         super().start()
 
     def ask(self):
         self.text = ""
         self.match = None  # how well the answer fits, None while the question is open
+        self.show_target()
+
+    @property
+    def is_typing(self):
+        return self.correct is None
+
+    def next_projection(self):
+        super().next_projection()
+        self.show_target()
+
+    def show_target(self) -> None:
+        self.map.camera.pose(self.quiz.target)
         left, top, right, bottom = self.quiz.target.core_box()
         margin = (right - left) * 0.05
         self.camera.show((left - margin, top, right + margin, bottom), 34, 56)

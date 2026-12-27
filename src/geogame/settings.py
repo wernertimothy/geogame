@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pygame
 
+from geogame.projections import PROJECTIONS
+
 # In the user's folder for app data, as the package itself may be read-only
 SETTINGS_FILE = Path(pygame.system.get_pref_path("geogame", "geogame"), "settings.json")
 
@@ -16,6 +18,12 @@ TEXTS = {
         "menu_name": "Name the country",
         "menu_explore": "Explore the map",
         "menu_language": "Language: {language}",
+        "menu_projection": "Projection: {projection}",
+        "mercator": "Mercator",
+        "miller": "Miller",
+        "robinson": "Robinson",
+        "equal_earth": "Equal Earth",
+        "globe": "Globe",
         "find": "Find {name}",
         "right": "Yes, {name}!",
         "typo": "Yes! It's spelled {name}.",
@@ -36,6 +44,12 @@ TEXTS = {
         "menu_name": "Nenne das Land",
         "menu_explore": "Erkunde die Karte",
         "menu_language": "Sprache: {language}",
+        "menu_projection": "Projektion: {projection}",
+        "mercator": "Mercator",
+        "miller": "Miller",
+        "robinson": "Robinson",
+        "equal_earth": "Equal Earth",
+        "globe": "Globus",
         "find": "Finde: {name}",
         "right": "Ja, {name}!",
         "typo": "Ja! Richtig geschrieben: {name}",
@@ -56,20 +70,33 @@ TEXTS = {
 class Settings:
     def __init__(self) -> None:
         self.language = "en"
+        self.projection = "mercator"
         try:
             saved = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-            if saved["language"] in LANGUAGES:
-                self.language = saved["language"]
-        except (OSError, ValueError, KeyError, TypeError):
-            pass  # missing or unreadable: keep the defaults
+        except (OSError, ValueError):
+            return  # missing or unreadable: keep the defaults
+        if not isinstance(saved, dict):
+            return
+        if saved.get("language") in list(LANGUAGES):
+            self.language = saved["language"]
+        if saved.get("projection") in PROJECTIONS:
+            self.projection = saved["projection"]
 
     def next_language(self) -> None:
         """Switch to the next language and remember it."""
         codes = list(LANGUAGES)
         self.language = codes[(codes.index(self.language) + 1) % len(codes)]
-        SETTINGS_FILE.write_text(
-            json.dumps({"language": self.language}), encoding="utf-8"
-        )
+        self._save()
+
+    def next_projection(self) -> None:
+        """Switch to the next projection and remember it."""
+        index = PROJECTIONS.index(self.projection) + 1
+        self.projection = PROJECTIONS[index % len(PROJECTIONS)]
+        self._save()
+
+    def _save(self) -> None:
+        saved = {"language": self.language, "projection": self.projection}
+        SETTINGS_FILE.write_text(json.dumps(saved), encoding="utf-8")
 
     def text(self, key: str, **values: str) -> str:
         return TEXTS[self.language][key].format(**values)

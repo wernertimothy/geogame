@@ -1,17 +1,7 @@
-"""Country data and map projection. Knows nothing about pygame."""
+"""Countries and their shapes. Knows nothing about pygame."""
 
-import json
 import math
 from dataclasses import dataclass
-from pathlib import Path
-
-DATA_FILE = Path(__file__).parent / "data" / "countries.json"
-
-# Edges of the map in degrees. The sides lie in the Bering Strait. The map is a bit
-# wider than 360° so that no island is cut. Longitudes run past 180 in the east.
-WEST = -169.3
-EAST = 191.7
-NORTH = 84.0
 
 Point = tuple[float, float]
 Box = tuple[float, float, float, float]  # left, top, right, bottom
@@ -79,14 +69,17 @@ class Ring:
         return nearest
 
 
-@dataclass(frozen=True)
+@dataclass(eq=False)
 class Country:
     id: str
     names: dict[str, str]  # by language code
     continent: str
     quiz: bool  # False for territories that are drawn but never asked
     # Each polygon is a list of rings: the outline first, then any holes.
+    # On the globe they change when it turns, and those on the far side are missing.
     polygons: list[list[Ring]]
+    # The largest outline on the country's own continent, None if it is out of view
+    home_part: Ring | None = None
 
     def contains(self, point: Point) -> bool:
         return any(
@@ -107,7 +100,7 @@ class Country:
     @property
     def size(self) -> float:
         """Bounding box area of the largest part, for rough comparisons."""
-        return self.main_part().area
+        return self.main_part().area if self.polygons else 0.0
 
     def main_part(self, box: Box | None = None) -> Ring:
         """The largest part, if possible one that lies in the box."""
@@ -151,45 +144,10 @@ class Country:
 
     def is_tiny(self, size: float) -> bool:
         """Whether every part of the country is smaller than size."""
-        return all(
+        return bool(self.polygons) and all(
             max(outline.right - outline.left, outline.bottom - outline.top) < size
             for outline, *_ in self.polygons
         )
-
-
-def _mercator(lat: float) -> float:
-    return math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) / math.radians(
-        EAST - WEST
-    )
-
-
-def project(lon: float, lat: float) -> Point:
-    """Convert degrees to world coordinates.
-
-    x runs from 0 (WEST) to 1 (EAST). y uses the same scale, is 0 at NORTH
-    and grows southwards.
-    """
-    return (lon - WEST) / (EAST - WEST), _mercator(NORTH) - _mercator(lat)
-
-
-def load_countries() -> list[Country]:
-    raw = json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    return [
-        Country(
-            id=entry["id"],
-            names=entry["names"],
-            continent=entry["continent"],
-            quiz=entry["quiz"],
-            polygons=[
-                [
-                    Ring.from_points([project(lon, lat) for lon, lat in ring])
-                    for ring in polygon
-                ]
-                for polygon in entry["polygons"]
-            ],
-        )
-        for entry in raw
-    ]
 
 
 def find_country(

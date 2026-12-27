@@ -5,14 +5,16 @@ from geogame.map_view import MapView
 from geogame.regions import REGIONS, WORLD, Region
 from geogame.screens import Fonts, Menu, Screen
 from geogame.settings import Settings
-from geogame.world import load_countries
 
 # Small canvas; pygame.SCALED enlarges it, which gives the chunky pixels.
-# At this ratio the map ends at about 58°S.
+# At this ratio the Mercator map ends at about 58°S.
 CANVAS_SIZE = (480, 320)
 FPS = 60
 BUTTON_BAR_HEIGHT = 24
 TEXT_BAR_HEIGHT = 30
+PROJECTION_DELAY = 1500  # milliseconds the name of a new projection is shown
+# With one of these, a letter is a shortcut even while typing.
+SHORTCUT_KEYS = pygame.KMOD_CTRL | pygame.KMOD_META
 # 0 is the world, 1 to 6 are the continents
 REGION_KEYS = {str(number): region for number, region in enumerate(REGIONS)}
 
@@ -44,7 +46,7 @@ def main() -> None:
     buttons = region_buttons(fonts.text, settings)
     language = settings.language
     map_view = MapView(
-        CANVAS_SIZE, load_countries(), top=BUTTON_BAR_HEIGHT, bottom=TEXT_BAR_HEIGHT
+        CANVAS_SIZE, settings.projection, top=BUTTON_BAR_HEIGHT, bottom=TEXT_BAR_HEIGHT
     )
     screen: Screen = Menu(map_view, fonts, settings)
     screen.start()
@@ -59,6 +61,7 @@ def main() -> None:
         return None
 
     held_keys = set()
+    projection_changed_at = None  # None if its name isn't shown
     ignore_text = False  # the key that opened a screen must not type into it
     running = True
     needs_redraw = True
@@ -84,6 +87,14 @@ def main() -> None:
                     running = False
                 else:
                     next_screen = Menu
+            elif (
+                event.type == pygame.KEYDOWN
+                and event.key == pygame.K_p
+                and (not screen.is_typing or event.mod & SHORTCUT_KEYS)
+            ):
+                screen.next_projection()
+                projection_changed_at = pygame.time.get_ticks()
+                ignore_text = True
             elif region := picked_region(event):
                 screen.focus(region)
             else:
@@ -95,6 +106,7 @@ def main() -> None:
                 map_view.limited = screen.limits_region
                 map_view.scope = WORLD
                 screen.start()
+                projection_changed_at = None
                 ignore_text = True
 
         if settings.language != language:
@@ -106,11 +118,18 @@ def main() -> None:
         if screen.update(mouse_free=not on_button):
             needs_redraw = True
 
+        if projection_changed_at is not None:
+            if pygame.time.get_ticks() - projection_changed_at >= PROJECTION_DELAY:
+                projection_changed_at = None
+                needs_redraw = True
+
         if needs_redraw:
             screen.draw(canvas)
             if screen.shows_regions:
                 for region, button in buttons:
                     button.draw(canvas, fonts.text, active=region is map_view.region)
+            if projection_changed_at is not None:
+                screen.draw_projection(canvas)
             needs_redraw = False
         pygame.display.flip()
         clock.tick(FPS)

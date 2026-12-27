@@ -1,30 +1,37 @@
 """The interactive map: zooming, dragging, hovering and clicking."""
 
 import math
+from dataclasses import dataclass
 
 import pygame
 
-from geogame.camera import Camera
+from geogame.atlas import open_map
 from geogame.drawing import STYLE_HOVER, Style, draw_country, draw_map, draw_marker
-from geogame.regions import WORLD, Region, home_region
+from geogame.regions import WORLD, Region
 from geogame.world import Country, find_country
 
 ZOOM_STEP = 1.15  # per mouse wheel notch
 DRAG_THRESHOLD = 3  # pixels the mouse may move before a click becomes a drag
 CLICK_TOLERANCE = 3  # pixels a click may miss a country by
-REVEAL_SIZE = 6  # countries smaller than this many pixels are zoomed in on
-REVEAL_CONTEXT = 0.12  # part of the world's width to show around them
+
+
+@dataclass(frozen=True)
+class View:
+    """What the map shows, to come back to it even in another projection."""
+
+    projection: str
+    state: tuple[float, float, float]  # of the camera, only for the same projection
+    # For other projections. None if the map shows its region and wasn't moved.
+    place: tuple[float, float, float] | None
 
 
 class MapView:
     def __init__(
-        self, size: tuple[int, int], countries: list[Country], top: int, bottom: int
+        self, size: tuple[int, int], projection: str, top: int, bottom: int
     ) -> None:
-        self.countries = countries
         # Pixels covered by the button bar and by the text of the games
         self.top = top
         self.bottom = bottom
-        self.camera = Camera(*size)
         self.hovered: Country | None = None
         self._map = pygame.Surface(size)
         self._map_state = None  # what the cached map shows
@@ -35,13 +42,44 @@ class MapView:
         # The region being played. If it is a continent, only that one is active,
         # wherever the map is moved.
         self.scope = WORLD
+        self._open(projection)
         self.focus(WORLD)
+
+    def _open(self, projection: str) -> None:
+        self.projection = projection
+        self.countries, self.camera = open_map(
+            projection, self._map.get_size(), self.top, self.bottom
+        )
+        self._map_state = None
+
+    def set_projection(self, name: str) -> None:
+        """Change the projection but keep showing the same place."""
+        view = self.view
+        self.release()
+        self._open(name)
+        self.view = view
+
+    @property
+    def view(self) -> View:
+        state = self.camera.state
+        moved = (self.projection, state) != self._focused
+        return View(self.projection, state, self.camera.place if moved else None)
+
+    @view.setter
+    def view(self, view: View) -> None:
+        if view.projection == self.projection:
+            self.camera.state = view.state
+        elif view.place:
+            self.camera.go_to(view.place)
+        else:
+            self.focus(self.region)
 
     def focus(self, region: Region) -> None:
         """Move the map to a region."""
         self.region = region
         self.release()
-        self.camera.show(region.box, self.top, self.bottom)
+        self.camera.focus(region)
+        self._focused = (self.projection, self.camera.state)
 
     @property
     def active_region(self) -> Region:
@@ -107,28 +145,11 @@ class MapView:
         else:
             self.hovered = None
 
-    def reveal(self, country: Country) -> None:
-        """Move to a country if it is off screen or too small to see."""
-        part = country.main_part(home_region(country).box)
-        x, y = part.center
-        left, top = self.camera.to_world((0, self.top))
-        right, bottom = self.camera.to_world(
-            (self.camera.width, self.camera.height - self.bottom)
-        )
-        size = max(part.right - part.left, part.bottom - part.top)
-        on_screen = left < x < right and top < y < bottom
-        if on_screen and size * self.camera.scale >= REVEAL_SIZE:
-            return
-        half = max(size, REVEAL_CONTEXT / 2)
-        self.camera.show(
-            (x - half, y - half, x + half, y + half), self.top, self.bottom
-        )
-
     def draw(
         self, surface: pygame.Surface, highlights: list[tuple[Country, Style]]
     ) -> None:
         """Draw the map with some countries highlighted, plus the hovered one."""
-        state = (self.camera.zoom, self.camera.offset, self.active_region)
+        state = (self.camera.state, self.active_region)
         if state != self._map_state:
             draw_map(self._map, self.countries, self.camera, self.active_region)
             self._map_state = state
@@ -141,5 +162,5 @@ class MapView:
         for country, style in sorted(styles, key=lambda s: s[0].size, reverse=True):
             draw_country(surface, country, self.camera, style)
         for country, (_, border_color) in highlights:
-            part = country.main_part(home_region(country).box)
-            draw_marker(surface, part, self.camera, border_color)
+            if country.home_part:
+                draw_marker(surface, country.home_part, self.camera, border_color)
