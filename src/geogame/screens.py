@@ -26,8 +26,8 @@ from geogame.drawing import (
 from geogame.map_view import MapView
 from geogame.quiz import Match, Quiz, check_answer
 from geogame.regions import Region
+from geogame.sea_life import SeaLife
 from geogame.settings import LANGUAGES, Settings
-from geogame.whale import Whale
 from geogame.world import Country
 
 NEXT_DELAY = 1000  # milliseconds a correct answer is shown
@@ -115,7 +115,7 @@ class Screen:
 class Menu(Screen):
     def __init__(self, map_view, fonts, settings):
         super().__init__(map_view, fonts, settings)
-        self.whale = Whale(map_view)
+        self.sea_life = SeaLife(map_view)
         self.panel = pygame.Rect(0, 0, 260, 278)
         self.panel.midtop = (map_view.camera.width // 2, 28)
 
@@ -169,11 +169,11 @@ class Menu(Screen):
         return None
 
     def update(self, mouse_free):
-        return self.whale.update(avoid=self.panel)
+        return self.sea_life.update(avoid=self.panel)
 
     def draw(self, surface):
         self.map.draw(surface, [])
-        self.whale.draw(surface)
+        self.sea_life.draw(surface)
         panel = self.panel
         draw_box(surface, panel, SEA)
         center = (panel.centerx, panel.top + 40)
@@ -194,7 +194,7 @@ class Explore(Screen):
 
     def start(self):
         self.selected = None
-        self.whale = Whale(self.map)
+        self.sea_life = SeaLife(self.map)
 
     def focus(self, region):
         super().focus(region)
@@ -208,12 +208,12 @@ class Explore(Screen):
 
     def update(self, mouse_free):
         self.map.update_hover(mouse_free)
-        return self.whale.update()
+        return self.sea_life.update()
 
     def draw(self, surface):
         highlights = [(self.selected, STYLE_SELECTED)] if self.selected else []
         self.map.draw(surface, highlights)
-        self.whale.draw(surface)
+        self.sea_life.draw(surface)
         if self.selected:
             draw_label(
                 surface,

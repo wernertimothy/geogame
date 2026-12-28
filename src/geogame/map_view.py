@@ -159,7 +159,7 @@ class MapView:
         return self.projection, self.camera.state, self.active_region
 
     def find_sea(
-        self, size: tuple[int, int], avoid: pygame.Rect | None = None
+        self, size: tuple[int, int], avoid: list[pygame.Rect]
     ) -> tuple[int, int] | None:
         """A random place for something of a size in the open sea, if there is any."""
         if self._map_state != self.state:
@@ -167,8 +167,8 @@ class MapView:
         width, height = self._map.get_size()
         land = pygame.mask.from_threshold(self._map, SEA, (1, 1, 1))
         land.invert()
-        if avoid:
-            land.draw(pygame.Mask(avoid.size, fill=True), avoid.topleft)
+        for rect in avoid:
+            land.draw(pygame.Mask(rect.size, fill=True), rect.topleft)
         area = pygame.Mask(size, fill=True)
         for _ in range(300):
             x = random.randint(0, width - size[0])
